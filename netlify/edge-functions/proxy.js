@@ -5,7 +5,6 @@ export const config = {
 };
 
 export default async (request) => {
-  // CORS preflight
   if (request.method === "OPTIONS") {
     return new Response(null, {
       status: 204,
