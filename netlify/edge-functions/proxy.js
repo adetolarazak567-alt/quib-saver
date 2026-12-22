@@ -12,7 +12,6 @@ export default async (request) => {
         "Access-Control-Allow-Origin": "*",
         "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
         "Access-Control-Allow-Headers": "Content-Type",
-        "Access-Control-Max-Age": "86400",
       },
     });
   }
@@ -31,12 +30,11 @@ export default async (request) => {
   };
 
   if (request.method !== "GET" && request.method !== "HEAD") {
-    init.body = request.body;
+    init.body = await request.text();
   }
 
   try {
     const upstream = await fetch(target, init);
-
     const respHeaders = new Headers(upstream.headers);
     respHeaders.set("Access-Control-Allow-Origin", "*");
     respHeaders.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
@@ -44,15 +42,11 @@ export default async (request) => {
 
     return new Response(upstream.body, {
       status: upstream.status,
-      statusText: upstream.statusText,
       headers: respHeaders,
     });
   } catch (err) {
     return new Response(
-      JSON.stringify({
-        ok: false,
-        error: "Proxy error: " + (err && err.message ? err.message : "unknown"),
-      }),
+      JSON.stringify({ ok: false, error: "Proxy failed: " + (err && err.message ? err.message : "unknown") }),
       {
         status: 502,
         headers: {
