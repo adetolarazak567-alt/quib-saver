@@ -886,14 +886,14 @@
   // Put your custom domain FIRST once you set it up, e.g. "https://api.yourdomain.com".
   // Extra entries are tried automatically as failovers if one is blocked.
   const BACKENDS = [
-    "https://qubdld.onrender.com"
-    // "https://api.yourdomain.com",
-    // "https://your-app.koyeb.app"
-  ];
+  "",
+  "https://qubdld.onrender.com"
+  // "https://your-app.koyeb.app"
+];
 
-  const BACKEND_KEY = "quibbles_backend_v3";
-  const RESULT_CACHE_KEY = "quibbles_result_cache_v3";
-  const RESULT_TTL_MS = 10 * 60 * 1000;
+const BACKEND_KEY = "quibbles_backend_v4";
+const RESULT_CACHE_KEY = "quibbles_result_cache_v4";
+const RESULT_TTL_MS = 10 * 60 * 1000;
 
   const SITE_URL = location.protocol === "file:"
     ? "https://quibbles-saver.app/"
