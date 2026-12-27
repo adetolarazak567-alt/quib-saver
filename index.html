@@ -955,8 +955,8 @@
     "https://qubdld.onrender.com"
   ];
 
-  const BACKEND_KEY = "quibbles_backend_v5";
-  const RESULT_CACHE_KEY = "quibbles_result_cache_v5";
+const BACKEND_KEY = "quibbles_backend_v6";
+const RESULT_CACHE_KEY = "quibbles_result_cache_v6";
   const RESULT_TTL_MS = 10 * 60 * 1000;
 
 // ---------- Supabase Analytics + Geo ----------
@@ -1321,9 +1321,11 @@ async function track(event, meta) {
     return /^https?:\/\/(?:[a-z0-9-]+\.)?quibblesapp\.com\/post\/[a-z0-9]+/i.test(url);
   }
 
-  function proxyUrl(mediaUrl) {
-    return getActiveBackend() + "/api/proxy?url=" + encodeURIComponent(mediaUrl);
-  }
+function proxyUrl(mediaUrl, bust) {
+  let u = getActiveBackend() + "/api/proxy?url=" + encodeURIComponent(mediaUrl);
+  if (bust) u += "&_t=" + Date.now();
+  return u;
+}
 
   function downloadUrl(mediaUrl, filename) {
     return getActiveBackend() + "/api/download?url=" + encodeURIComponent(mediaUrl) + "&filename=" + encodeURIComponent(filename);
@@ -1412,21 +1414,32 @@ async function track(event, meta) {
     els.downloadLabel.textContent = loading ? "Preparing..." : getDownloadLabelForCurrent();
   }
 
-  function extractUsername(data) {
-    const candidates = [data.author, data.username, data.creator, data.owner];
-    for (const c of candidates) {
-      if (typeof c === "string" && c.trim()) {
-        const clean = c.trim().replace(/^@/, "");
-        if (/^[A-Za-z0-9_.-]{2,30}$/.test(clean)) return "@" + clean;
-      }
+function isValidHandle(clean) {
+  if (!clean) return false;
+  if (/^[a-f0-9]{16,}$/i.test(clean)) return false;
+  if (/^\d+$/.test(clean)) return false;
+  if (clean.length > 20 && !/[_.-]/.test(clean)) return false;
+  return /^[A-Za-z0-9_.-]{2,30}$/.test(clean);
+}
+
+function extractUsername(data) {
+  const candidates = [data.author, data.username, data.creator, data.owner];
+  for (const c of candidates) {
+    if (typeof c === "string" && c.trim()) {
+      const clean = c.trim().replace(/^@/, "");
+      if (isValidHandle(clean)) return "@" + clean;
     }
-    const combined = [data.description || "", data.title || "", data.text || ""].join(" ");
-    let m = combined.match(/(?:^|\s)(@?[A-Za-z0-9_.-]{2,30})\s*[·•|]\s*\d+\s*[smhdw]\b/i);
-    if (m) return "@" + m[1].replace(/^@/, "");
-    m = (data.title || "").match(/^@?([A-Za-z0-9_.-]{2,30})\s+(?:on|·|-)\s+Quibbles/i);
-    if (m) return "@" + m[1];
-    return "@quibbles_user";
   }
+  const combined = [data.description || "", data.title || "", data.text || ""].join(" ");
+  let m = combined.match(/(?:^|\s)(@?[A-Za-z0-9_.-]{2,30})\s*[·•|]\s*\d+\s*[smhdw]\b/i);
+  if (m) {
+    const clean = m[1].replace(/^@/, "");
+    if (isValidHandle(clean)) return "@" + clean;
+  }
+  m = (data.title || "").match(/^@?([A-Za-z0-9_.-]{2,30})\s+(?:on|·|-)\s+Quibbles/i);
+  if (m && isValidHandle(m[1])) return "@" + m[1];
+  return "@quibbles_user";
+}
 
   function cleanDescription(data) {
     let d = (data.description || "").replace(/\s+/g, " ").trim();
@@ -1476,7 +1489,7 @@ async function track(event, meta) {
       els.thumbVideo.hidden = true;
       els.thumbPlaceholder.classList.remove("hidden");
     };
-    els.thumbVideo.src = proxyUrl(video.url) + "#t=0.1";
+    els.thumbVideo.src = proxyUrl(video.url, true) + "#t=0.1";
     els.thumbVideo.load();
   }
 
@@ -1484,7 +1497,7 @@ async function track(event, meta) {
     els.thumbImg.onload = null;
     els.thumbImg.onerror = null;
     els.thumbImg.hidden = true;
-
+    els.thumbImg.removeAttribute("src");
     els.thumbVideo.onloadeddata = null;
     els.thumbVideo.onerror = null;
     try { els.thumbVideo.pause(); } catch (e) {}
@@ -1509,7 +1522,7 @@ async function track(event, meta) {
         else els.thumbPlaceholder.classList.remove("hidden");
       };
       els.thumbImg.alt = currentTitle + " thumbnail";
-      els.thumbImg.src = proxyUrl(posterUrl);
+      els.thumbImg.src = proxyUrl(posterUrl, true);
     } else if (video) {
       startVideoPreview(video);
     } else {
