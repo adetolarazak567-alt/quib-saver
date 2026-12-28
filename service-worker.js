@@ -1,7 +1,5 @@
-const CACHE = "quibbles-pwa-v1";
+const CACHE = "quibbles-pwa-v2";
 const ASSETS = [
-  "/",
-  "/index.html",
   "/manifest.json",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
@@ -10,9 +8,7 @@ const ASSETS = [
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();
-  e.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(ASSETS).catch(() => {}))
-  );
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS).catch(() => {})));
 });
 
 self.addEventListener("activate", (e) => {
@@ -29,12 +25,21 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
 
   const url = new URL(req.url);
-  if (url.origin !== location.origin) return;       // Supabase, ipwho.is, CDN
-  if (url.pathname.startsWith("/api/")) return;     // proxy, download, extract
-  if (req.headers.has("range")) return;             // video resume chunks
+  if (url.origin !== location.origin) return;
+  if (url.pathname.startsWith("/api/")) return;
+  if (req.headers.has("range")) return;
 
-  if (req.mode === "navigate") {
-    e.respondWith(fetch(req).catch(() => caches.match("/index.html")));
+  // Always fetch fresh HTML so updates show on mobile immediately
+  if (req.mode === "navigate" || url.pathname === "/" || url.pathname === "/index.html") {
+    e.respondWith(
+      fetch(req)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put("/index.html", copy));
+          return res;
+        })
+        .catch(() => caches.match("/index.html"))
+    );
     return;
   }
 
