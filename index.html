@@ -525,6 +525,59 @@
     *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important}
     .reveal{opacity:1;transform:none}
   }
+  
+  /* PWA Install Popup */
+.pwa-popup{
+  position:fixed;
+  left:12px;right:12px;
+  bottom:calc(14px + env(safe-area-inset-bottom,0px));
+  z-index:1500;
+  max-width:460px;
+  margin:0 auto;
+  animation:pwaSlideUp .35s cubic-bezier(.2,.8,.2,1);
+}
+.pwa-popup.hidden{display:none !important}
+.pwa-popup-inner{
+  display:flex;align-items:center;gap:10px;
+  background:#0d1628;
+  border:1px solid rgba(52,211,153,.4);
+  border-radius:16px;
+  padding:11px 12px;
+  box-shadow:0 16px 40px -14px rgba(0,0,0,.9);
+}
+.pwa-icon{
+  width:42px;height:42px;border-radius:11px;flex-shrink:0;
+  overflow:hidden;
+  border:1px solid rgba(52,211,153,.3);
+}
+.pwa-icon img{width:100%;height:100%;display:block;object-fit:cover}
+.pwa-text{flex:1;min-width:0}
+.pwa-text strong{display:block;font-size:13.5px;font-weight:780;color:#f8fafc}
+.pwa-text span{display:block;font-size:11.5px;color:#94a3b8;line-height:1.35;margin-top:1px}
+.pwa-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.pwa-btn-install{
+  border:none;border-radius:10px;
+  background:linear-gradient(135deg,#10b981,#059669);
+  color:#03140d;font-weight:800;font-size:12.5px;
+  padding:9px 13px;cursor:pointer;
+  box-shadow:0 6px 14px -8px rgba(16,185,129,.7);
+  transition:transform .15s;
+}
+.pwa-btn-install:active{transform:scale(.95)}
+.pwa-btn-close{
+  width:32px;height:32px;border-radius:9px;
+  border:1px solid rgba(148,163,184,.2);
+  background:rgba(148,163,184,.08);
+  color:#94a3b8;font-size:14px;font-weight:700;
+  display:grid;place-items:center;cursor:pointer;
+  transition:background .2s,color .2s;
+}
+.pwa-btn-close:hover{background:rgba(148,163,184,.16);color:#f8fafc}
+@keyframes pwaSlideUp{
+  from{opacity:0;transform:translateY(18px) scale(.97)}
+  to{opacity:1;transform:none}
+}
+
 </style>
 </head>
 <body>
@@ -1938,6 +1991,105 @@ if ("serviceWorker" in navigator) {
   });
 }
 </script>
+
+
+<!-- PWA Install Popup -->
+<div id="pwaInstallPopup" class="pwa-popup hidden" role="dialog" aria-labelledby="pwaTitle">
+  <div class="pwa-popup-inner">
+    <div class="pwa-icon">
+      <img src="/icons/icon-192.png" alt="Quibbles Saver icon" />
+    </div>
+    <div class="pwa-text">
+      <strong id="pwaTitle">Install Quibbles Saver</strong>
+      <span id="pwaDesc">Open full-screen like an app from your home screen.</span>
+    </div>
+    <div class="pwa-actions">
+      <button type="button" id="pwaInstallBtn" class="pwa-btn-install">Install</button>
+      <button type="button" id="pwaCloseBtn" class="pwa-btn-close" aria-label="Close">✕</button>
+    </div>
+  </div>
+</div>
+
+
+<script>
+(function () {
+  "use strict";
+
+  const popup = document.getElementById("pwaInstallPopup");
+  const installBtn = document.getElementById("pwaInstallBtn");
+  const closeBtn = document.getElementById("pwaCloseBtn");
+  const descEl = document.getElementById("pwaDesc");
+  if (!popup) return;
+
+  const isStandalone =
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.navigator.standalone === true;
+  if (isStandalone) return;
+
+  const ua = navigator.userAgent || "";
+  const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua) ||
+                   window.innerWidth <= 820;
+
+  let deferredPrompt = null;
+  let dismissed = false;
+  let installed = false;
+  let shown = false;
+
+  function showPopup() {
+    if (dismissed || installed || isStandalone || shown) return;
+    shown = true;
+    popup.classList.remove("hidden");
+  }
+
+  function hidePopup() {
+    popup.classList.add("hidden");
+  }
+
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault();
+    deferredPrompt = e;
+    showPopup();
+  });
+
+  window.addEventListener("appinstalled", function () {
+    installed = true;
+    hidePopup();
+  });
+
+  closeBtn.addEventListener("click", function () {
+    dismissed = true;
+    hidePopup();
+  });
+
+  installBtn.addEventListener("click", async function () {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      try {
+        const choice = await deferredPrompt.userChoice;
+        if (choice && choice.outcome === "accepted") installed = true;
+      } catch (e) {}
+      deferredPrompt = null;
+      dismissed = true;
+      hidePopup();
+      return;
+    }
+
+    const ios = /iphone|ipad|ipod/i.test(ua);
+    if (ios) {
+      descEl.textContent = "Tap Share ⬆️ then “Add to Home Screen”.";
+    } else {
+      descEl.textContent = "Open browser menu ⋮ then “Install app” / “Add to Home screen”.";
+    }
+  });
+
+  // Always show on mobile / mobile emulation after 1.2s
+  if (isMobile) {
+    if (document.readyState === "complete") setTimeout(showPopup, 1200);
+    else window.addEventListener("load", () => setTimeout(showPopup, 1200));
+  }
+})();
+</script>
+
 
 </body>
 </html>
